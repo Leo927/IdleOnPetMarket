@@ -1,26 +1,27 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 const db = require('../utils/database');
-const { getPetById, getPetByName, getRarityColor, getRarityTier, formatName, formatDescription, getAutocompleteChoices } = require('../utils/petHelper');
+const { getPetById, getPetByName, getRarityTier, formatName, getAutocompleteChoices } = require('../utils/petHelper');
 const config = require('../config');
 
+const MAX_PETS_PER_SIDE = 10;
+
+const tradeOfferCommand = new SlashCommandBuilder()
+  .setName('trade-offer')
+  .setDescription('Create a new trade listing with up to 10 pets per side');
+
+addPetOption(tradeOfferCommand, 'offering1', 'Offering pet #1', true);
+addPetOption(tradeOfferCommand, 'wanting1', 'Wanting pet #1', true);
+addOptionalPetOptions(tradeOfferCommand, 'offering', 2, MAX_PETS_PER_SIDE, 'Offering pet');
+addOptionalPetOptions(tradeOfferCommand, 'wanting', 2, MAX_PETS_PER_SIDE, 'Wanting pet');
+
+tradeOfferCommand.addStringOption(option =>
+  option.setName('notes')
+    .setDescription('Additional notes about your trade')
+    .setRequired(false)
+);
+
 module.exports = {
-  data: new SlashCommandBuilder()
-    .setName('trade-offer')
-    .setDescription('Create a new trade listing')
-    .addStringOption(option =>
-      option.setName('offering')
-        .setDescription('Pet names you are offering (separate multiple with commas)')
-        .setRequired(true)
-        .setAutocomplete(true))
-    .addStringOption(option =>
-      option.setName('wanting')
-        .setDescription('Pet names you want (separate multiple with commas)')
-        .setRequired(true)
-        .setAutocomplete(true))
-    .addStringOption(option =>
-      option.setName('notes')
-        .setDescription('Additional notes about your trade')
-        .setRequired(false)),
+  data: tradeOfferCommand,
 
   async autocomplete(interaction) {
     const focusedOption = interaction.options.getFocused(true);
@@ -29,78 +30,69 @@ module.exports = {
   },
 
   async execute(interaction) {
-    const offeringInput = interaction.options.getString('offering');
-    const wantingInput = interaction.options.getString('wanting');
+    const offeringInputs = collectInputValues(interaction, 'offering');
+    const wantingInputs = collectInputValues(interaction, 'wanting');
     const notes = interaction.options.getString('notes') || 'No additional notes';
 
-    // Parse pet names (can be IDs or names)
-    const offeringNames = offeringInput.split(',').map(s => s.trim());
-    const wantingNames = wantingInput.split(',').map(s => s.trim());
+    if (offeringInputs.length === 0 || wantingInputs.length === 0) {
+      return interaction.reply({
+        content: '❌ Add at least one offering and one wanting pet.',
+        ephemeral: true
+      });
+    }
 
-    // Convert to pet objects
-    const offeringPets = offeringNames.map(name => {
-      const id = parseInt(name);
-      return !isNaN(id) ? getPetById(id) : getPetByName(name);
-    }).filter(p => p !== undefined);
+    const { pets: offeringPets, invalid: invalidOffering } = resolvePets(offeringInputs);
+    const { pets: wantingPets, invalid: invalidWanting } = resolvePets(wantingInputs);
 
-    const wantingPets = wantingNames.map(name => {
-      const id = parseInt(name);
-      return !isNaN(id) ? getPetById(id) : getPetByName(name);
-    }).filter(p => p !== undefined);
+    if (invalidOffering.length || invalidWanting.length) {
+      const parts = [];
+      if (invalidOffering.length) {
+        parts.push(`Offering: ${invalidOffering.join(', ')}`);
+      }
+      if (invalidWanting.length) {
+        parts.push(`Wanting: ${invalidWanting.join(', ')}`);
+      }
+      return interaction.reply({
+        content: `❌ Some pets were not found. Double-check the spelling or ID.\n${parts.join('\n')}`,
+        ephemeral: true
+      });
+    }
 
-    // Validate
     if (offeringPets.length === 0 || wantingPets.length === 0) {
-      return interaction.reply({ 
-        content: '❌ Invalid pet names. Use `/pet-info` to find correct names.', 
-        ephemeral: true 
+      return interaction.reply({
+        content: '❌ Unable to create the trade. Ensure all pets are valid.',
+        ephemeral: true
       });
     }
 
-    if (offeringPets.length !== offeringNames.length || wantingPets.length !== wantingNames.length) {
-      return interaction.reply({ 
-        content: '❌ Some pets were not found. Use `/pet-info` to verify pet names.', 
-        ephemeral: true 
-      });
-    }
-
-    const offeringIds = offeringPets.map(p => p.id);
-    const wantingIds = wantingPets.map(p => p.id);
-
-    // Get user preferences
-    const user = db.getUser(interaction.user.id);
-
-    // Create trade
     const trade = db.addTrade({
       userId: interaction.user.id,
       username: interaction.user.tag,
-      offering: offeringIds,
-      wanting: wantingIds,
-      notes: notes,
+      offering: offeringPets.map(p => p.id),
+      wanting: wantingPets.map(p => p.id),
+      notes,
       status: 'active'
     });
 
-    // Create embed
+    const user = db.getUser(interaction.user.id);
+
     const embed = new EmbedBuilder()
       .setColor(config.colors.success)
       .setTitle('✅ Trade Listing Created!')
       .setDescription(`Trade ID: \`${trade.id}\``)
       .addFields(
         {
-          name: '��� Offering',
-          value: offeringPets.map(p => 
-            `**${formatName(p.name)}** (${getRarityTier(p.rarity)})`
-          ).join('\n'),
+          name: '📤 Offering',
+          value: formatPetList(offeringPets),
           inline: true
         },
         {
-          name: '��� Wanting',
-          value: wantingPets.map(p => 
-            `**${formatName(p.name)}** (${getRarityTier(p.rarity)})`
-          ).join('\n'),
+          name: '📥 Wanting',
+          value: formatPetList(wantingPets),
           inline: true
         },
         {
-          name: '��� Notes',
+          name: '📝 Notes',
           value: notes,
           inline: false
         }
@@ -108,16 +100,65 @@ module.exports = {
       .setFooter({ text: `Posted by ${interaction.user.tag}` })
       .setTimestamp();
 
-    // Add user rating if available
     if (user.ratings.length > 0) {
       const stars = '⭐'.repeat(Math.round(user.totalRating));
       embed.addFields({
-        name: '��� Trader Rating',
+        name: '👤 Trader Rating',
         value: `${stars} (${user.totalRating.toFixed(1)}/5 - ${user.ratings.length} reviews)`,
         inline: false
       });
     }
 
     await interaction.reply({ embeds: [embed] });
-  },
+  }
 };
+
+function addPetOption(builder, name, description, required = false) {
+  builder.addStringOption(option =>
+    option
+      .setName(name)
+      .setDescription(description)
+      .setAutocomplete(true)
+      .setRequired(required)
+  );
+}
+
+function addOptionalPetOptions(builder, prefix, startIndex, endIndex, label) {
+  for (let i = startIndex; i <= endIndex; i += 1) {
+    addPetOption(builder, `${prefix}${i}`, `${label} #${i}`, false);
+  }
+}
+
+function collectInputValues(interaction, prefix) {
+  const values = [];
+  for (let i = 1; i <= MAX_PETS_PER_SIDE; i += 1) {
+    const value = interaction.options.getString(`${prefix}${i}`);
+    if (value && value.trim().length > 0) {
+      values.push(value.trim());
+    }
+  }
+  return values;
+}
+
+function resolvePets(values) {
+  const pets = [];
+  const invalid = [];
+
+  for (const value of values) {
+    const id = Number(value);
+    const pet = !Number.isNaN(id) ? getPetById(id) : getPetByName(value);
+    if (pet) {
+      pets.push(pet);
+    } else {
+      invalid.push(value);
+    }
+  }
+
+  return { pets, invalid };
+}
+
+function formatPetList(pets) {
+  return pets
+    .map(p => `**${formatName(p.name)}** (${getRarityTier(p.rarity)})`)
+    .join('\n');
+}

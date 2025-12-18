@@ -14,7 +14,7 @@ module.exports = {
       .addFields(
         {
           name: '📤 Creating Trades',
-          value: '`/trade-offer` - Create a new trade listing\n' +
+          value: '`/trade-offer` - Create a new trade listing (10 offering + 10 wanting slots with autocomplete)\n' +
                  '`/my-trades` - View your active trades\n' +
                  '`/trade-cancel` - Cancel a specific trade listing\n' +
                  '`/trade-clear` - Delete all your trade listings',
@@ -36,18 +36,18 @@ module.exports = {
         },
         {
           name: '💡 How to Trade',
-          value: '1. Use `/pet-info` to find pet IDs\n' +
-                 '2. Create a listing with `/trade-offer`\n' +
-                 '3. Wait for traders to contact you, or search with `/trade-search`\n' +
-                 '4. Use `/trade-contact` to message traders\n' +
+           value: '1. Use `/pet-info` to browse pets (names or IDs both work)\n' +
+             '2. Create a listing with `/trade-offer` (fill offering1/wanting1 plus optional slots using autocomplete)\n' +
+             '3. Wait for traders to contact you, or search with `/trade-search`\n' +
+             '4. Use `/trade-contact` to message traders\n' +
                  '5. Negotiate via DMs and complete the trade in-game\n' +
                  '6. Rate each other with `/rate-user`',
           inline: false
         },
         {
-          name: '📋 Pet ID Format',
-          value: 'When creating trades, use pet IDs separated by commas:\n' +
-                 'Example: `0,1,2` for multiple pets',
+           name: '📋 Picking Pets',
+           value: 'Every offering/wanting field has autocomplete; start typing and select a pet.\n' +
+             'Prefer IDs? You can type ID numbers (0-49) in any slot instead of names.',
           inline: false
         }
       )

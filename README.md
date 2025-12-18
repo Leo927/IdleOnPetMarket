@@ -5,6 +5,7 @@ A Discord bot for trading companion pets in the game IdleOn. Find fair trades, b
 ## Features
 
 - 📤 **Create Trade Listings** - Advertise pets you want to trade
+- 🧩 **Autocomplete Trade Slots** - Fill up to 10 offering/wanting pets with type-ahead search
 - 🔍 **Search Trades** - Find specific pets or browse by rarity
 - 💬 **Contact Traders** - DM system for trade negotiations
 - ⭐ **Rating System** - Build trust with user ratings
@@ -83,8 +84,8 @@ Successfully reloaded X application (/) commands.
 ### Trading Commands
 
 - `/trade-offer` - Create a new trade listing
-  - **offering**: Pet names you're offering (comma-separated, e.g., "King Doot, Sheepie")
-  - **wanting**: Pet names you want (comma-separated)
+  - **offering1** (required) + `offering2-10` (optional): Pick up to 10 pets you're offering; each slot has autocomplete or accept IDs
+  - **wanting1** (required) + `wanting2-10` (optional): Pick up to 10 pets you're looking for (autocomplete/IDs)
   - **notes**: Additional trade information
 
 - `/trade-search` - Search for trades
@@ -126,8 +127,8 @@ Successfully reloaded X application (/) commands.
 
 1. **Find Pets**: Use `/pet-info <name>` to search for pet names
 2. **Create a Listing**: Use `/trade-offer`
-   - Type pet names separated by commas: `King Doot, Sheepie, Frog`
-   - Pet names are case-insensitive
+  - Fill `offering1`/`wanting1` and any additional slots (up to 10) using the autocomplete dropdowns
+  - You can still type exact names or IDs if you prefer
 3. **Browse Trades**: Use `/trade-search` to find offers
 4. **Contact Traders**: Use `/trade-contact` to DM interested parties
 5. **Complete Trade**: Negotiate via DMs and trade in-game
@@ -140,10 +141,10 @@ Successfully reloaded X application (/) commands.
 /pet-info search:King Doot
 
 # Create a simple 1-for-1 trade
-/trade-offer offering:King Doot wanting:Rift Slug notes:Fair trade!
+/trade-offer offering1:King Doot wanting1:Rift Slug notes:Fair trade!
 
 # Create a 3-for-1 trade
-/trade-offer offering:King Doot, Sheepie, Frog wanting:Rift Slug notes:3 for 1
+/trade-offer offering1:King Doot offering2:Sheepie offering3:Frog wanting1:Rift Slug notes:3 for 1
 
 # Search for trades
 /trade-search wanting:King Doot
@@ -229,9 +230,9 @@ This requires `nodemon` which is included in devDependencies.
 
 ### DMs not working
 - Users must have DMs enabled from server members
-- Just use pet names! Autocomplete will suggest matches as you type
+- Every offering/wanting slot has autocomplete—start typing the pet name and pick a result
 - Pet names are case-insensitive
-- You can still use IDs if you prefer (0-49)
+- You can still type IDs if you prefer (0-49)
 - Check [companion_data.json](assets/companion_data.json) for the full list
 - Use `/pet-info` to search for pet detail
 - Pet IDs must be integers (0-49)
