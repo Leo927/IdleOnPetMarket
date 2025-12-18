@@ -1,0 +1,6 @@
+node_modules/
+.env
+database/trades.json
+database/users.json
+*.log
+.DS_Store
